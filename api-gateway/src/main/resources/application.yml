@@ -1,0 +1,81 @@
+# ---------------------------------------------------------------------------
+# API gateway
+#
+# Clients call http://localhost:8080/api/... and the gateway forwards to:
+#   /api/orders/**     -> order-service     (8081)
+#   /api/inventory/**  -> inventory-service (8082)
+#   /api/payments/**   -> payment-service   (8083)
+#
+# Each route has its own circuit breaker. If, say, the payment service dies,
+# only /api/payments starts failing fast. Orders and inventory keep working.
+# ---------------------------------------------------------------------------
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: order-service
+              uri: ${ORDER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/orders/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: orderService
+                    fallbackUri: forward:/fallback/order-service
+
+            - id: inventory-service
+              uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/inventory/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: inventoryService
+                    fallbackUri: forward:/fallback/inventory-service
+                # GETs are safe to retry, so retry them once on a 502/503 from the service
+                - name: Retry
+                  args:
+                    retries: 1
+                    methods: GET
+                    statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/payments/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: paymentService
+                    fallbackUri: forward:/fallback/payment-service
+
+# Circuit breaker + timeout settings used by the gateway routes above.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s   # give up on a service after 5 seconds and use the fallback
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,gateway
+  metrics:
+    tags:
+      application: ${spring.application.name}
