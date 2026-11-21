@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# order-service
+#
+# Defaults point at the Docker Compose setup running on localhost, so you can
+# start this service straight from the IDE. Inside Docker the same values
+# are overridden with environment variables (see docker-compose.yml).
+# ---------------------------------------------------------------------------
+server:
+  port: 8081
+
+spring:
+  application:
+    name: order-service
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/orders
+    username: ${DB_USER:orders}
+    password: ${DB_PASSWORD:orders}
+
+  jpa:
+    open-in-view: false        # don't keep DB connections open while rendering the HTTP response
+    hibernate:
+      ddl-auto: validate       # Flyway owns the schema. Hibernate only checks it matches the entities.
+
+  flyway:
+    # db/messaging = outbox + inbox tables (from the shared library, V1)
+    # db/migration = this service's own tables (V2 and up)
+    locations: classpath:db/messaging,classpath:db/migration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all                # wait until the broker has really stored the message
+      properties:
+        enable.idempotence: true   # the producer won't write duplicates if it retries a send
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest  # a brand-new consumer group starts from the beginning of the topic
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        isolation.level: read_committed
+
+outbox:
+  poll-interval-ms: 500
+  batch-size: 50
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true          # /actuator/health/liveness and /readiness, handy for Kubernetes later
+  metrics:
+    tags:
+      application: ${spring.application.name}   # every metric gets an "application" label in Prometheus
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true             # lets Grafana draw p95/p99 latency
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name}]"
