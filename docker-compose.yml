@@ -1,0 +1,181 @@
+# ---------------------------------------------------------------------------
+# Everything you need to run the whole system on your laptop:
+#
+#   docker compose up --build
+#
+# What starts:
+#   kafka              - the message broker (KRaft mode, no Zookeeper)
+#   kafka-ui           - web UI to look inside topics       http://localhost:8090
+#   order-db           - Postgres for order-service         localhost:5433
+#   inventory-db       - Postgres for inventory-service     localhost:5434
+#   payment-db         - Postgres for payment-service       localhost:5435
+#   order-service      -                                    http://localhost:8081
+#   inventory-service  -                                    http://localhost:8082
+#   payment-service    -                                    http://localhost:8083
+#   api-gateway        - the one URL clients use            http://localhost:8080
+#   prometheus         - scrapes metrics from the services  http://localhost:9090
+#   grafana            - dashboards                         http://localhost:3000
+#
+# Want to run a service from your IDE instead? Stop its container
+# (docker compose stop order-service) and run it locally. The defaults in
+# application.yml already point at localhost:9092 / localhost:5433.
+# ---------------------------------------------------------------------------
+
+services:
+
+  # ---------------- Kafka ----------------
+  kafka:
+    image: apache/kafka:3.9.1
+    ports:
+      - "9092:9092"
+    environment:
+      # single node that is both broker and controller (KRaft, no Zookeeper needed)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Two listeners: containers connect to kafka:29092, your laptop/IDE connects to localhost:9092
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # only one broker, so replication factor has to be 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # ---------------- Databases (one per service) ----------------
+  # Each service owns its data. No service reads another service's tables.
+  # They only talk through Kafka (and the read-only REST APIs).
+  order-db:
+    image: postgres:16-alpine
+    ports: ["5433:5432"]
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "orders"]
+      interval: 3s
+      retries: 20
+
+  inventory-db:
+    image: postgres:16-alpine
+    ports: ["5434:5432"]
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: inventory
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "inventory"]
+      interval: 3s
+      retries: 20
+
+  payment-db:
+    image: postgres:16-alpine
+    ports: ["5435:5432"]
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "payments"]
+      interval: 3s
+      retries: 20
+
+  # ---------------- Services ----------------
+  order-service:
+    build:
+      context: .
+      args: { MODULE: order-service }
+    restart: unless-stopped
+    ports: ["8081:8081"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DB_HOST: order-db
+      DB_PORT: 5432
+    depends_on:
+      kafka: { condition: service_healthy }
+      order-db: { condition: service_healthy }
+
+  inventory-service:
+    build:
+      context: .
+      args: { MODULE: inventory-service }
+    restart: unless-stopped
+    ports: ["8082:8082"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DB_HOST: inventory-db
+      DB_PORT: 5432
+    depends_on:
+      kafka: { condition: service_healthy }
+      inventory-db: { condition: service_healthy }
+
+  payment-service:
+    build:
+      context: .
+      args: { MODULE: payment-service }
+    restart: unless-stopped
+    ports: ["8083:8083"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DB_HOST: payment-db
+      DB_PORT: 5432
+      # Play with these to see retries and the circuit breaker in action.
+      # Spring maps PAYMENT_PROVIDER_FAILURE_RATE to payment.provider.failure-rate.
+      PAYMENT_PROVIDER_FAILURE_RATE: "0.2"
+      PAYMENT_PROVIDER_DECLINE_ABOVE: "5000"
+    depends_on:
+      kafka: { condition: service_healthy }
+      payment-db: { condition: service_healthy }
+
+  api-gateway:
+    build:
+      context: .
+      args: { MODULE: api-gateway }
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    environment:
+      ORDER_SERVICE_URL: http://order-service:8081
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8083
+    depends_on: [order-service, inventory-service, payment-service]
+
+  # ---------------- Monitoring ----------------
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    environment:
+      # local dev only: open Grafana without logging in
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
