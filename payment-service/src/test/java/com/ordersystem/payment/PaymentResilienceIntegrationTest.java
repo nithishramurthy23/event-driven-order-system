@@ -29,8 +29,14 @@ import static org.mockito.Mockito.when;
 /**
  * Proves the Resilience4j config in application.yml actually does what the comments say.
  * The real provider is swapped for a Mockito mock so I can make it fail on demand.
+ *
+ * Kafka listeners are switched off here. Spring caches test contexts, so this
+ * context stays alive while PaymentMessagingIntegrationTest runs. If its listener
+ * were running, it would join the same consumer group and "steal" that test's
+ * messages, handling them with the mock provider instead of the real one.
+ * (CI caught this one for me: it only shows up when this class runs first.)
  */
-@SpringBootTest
+@SpringBootTest(properties = "spring.kafka.listener.auto-startup=false")
 class PaymentResilienceIntegrationTest extends AbstractIntegrationTest {
 
     @MockitoBean
