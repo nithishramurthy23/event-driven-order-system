@@ -30,6 +30,7 @@ public class OrderItem {
         this.unitPrice = unitPrice;
     }
 
+    /** quantity x unit price. BigDecimal, never double, because this is money. */
     public BigDecimal lineTotal() {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }

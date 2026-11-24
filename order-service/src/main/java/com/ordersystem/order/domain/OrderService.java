@@ -64,6 +64,8 @@ public class OrderService {
         String requestHash = hash(request);
 
         // Fast path: we've seen this key before, just return what we created last time.
+        // This read happens outside any transaction on purpose: it's just a quick
+        // check, and the real protection is the UNIQUE constraint further down.
         Optional<Order> existing = orders.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
             return replay(existing.get(), idempotencyKey, requestHash);
@@ -93,6 +95,9 @@ public class OrderService {
                 .map(i -> new OrderItem(i.sku(), i.quantity(), i.unitPrice()))
                 .toList();
 
+        // saveAndFlush (not just save) sends the INSERT to the database right now.
+        // If the idempotency key is a duplicate, the UNIQUE constraint fails HERE,
+        // inside our try/catch in placeOrder(), instead of later at commit time.
         Order order = orders.saveAndFlush(Order.place(request.customerId(), items, idempotencyKey, requestHash));
 
         List<OrderLine> lines = items.stream().map(i -> new OrderLine(i.getSku(), i.getQuantity())).toList();

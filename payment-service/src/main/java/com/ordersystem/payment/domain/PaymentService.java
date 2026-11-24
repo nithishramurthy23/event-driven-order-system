@@ -68,6 +68,8 @@ public class PaymentService {
             log.warn("Provider unavailable for order {}: {}", command.orderId(), e.getMessage());
         }
 
+        // Saving the payment and writing the result event happen in the same
+        // transaction (the listener's), thanks to the outbox.
         payments.save(payment);
         announce(payment);
         meterRegistry.counter("payments.processed", "status", payment.getStatus().name().toLowerCase()).increment();

@@ -48,6 +48,8 @@ public class OrderController {
             @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
             @Valid @RequestBody CreateOrderRequest request) {
 
+        // The service tells us whether this created a new order or found an old one
+        // for the same key, because the two cases get different status codes.
         PlaceOrderResult result = orderService.placeOrder(idempotencyKey, request);
         OrderResponse body = OrderResponse.from(result.order());
 

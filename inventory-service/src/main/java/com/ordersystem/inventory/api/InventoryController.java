@@ -21,6 +21,8 @@ public class InventoryController {
         this.items = items;
     }
 
+    // A small response record instead of returning the entity directly, so the
+    // internal "version" column used for locking never leaks into the API.
     public record StockResponse(String sku, String name, int available, int reserved) {
         static StockResponse from(InventoryItem item) {
             return new StockResponse(item.getSku(), item.getName(), item.getAvailable(), item.getReserved());
@@ -34,6 +36,7 @@ public class InventoryController {
 
     @GetMapping("/{sku}")
     public ResponseEntity<StockResponse> one(@PathVariable String sku) {
+        // Optional chain: found -> 200 with the body, not found -> 404.
         return items.findById(sku)
                 .map(StockResponse::from)
                 .map(ResponseEntity::ok)

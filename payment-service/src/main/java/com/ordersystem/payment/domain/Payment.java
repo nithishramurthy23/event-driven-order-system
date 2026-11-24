@@ -16,6 +16,7 @@ import java.util.UUID;
 @Table(name = "payments")
 public class Payment {
 
+    /** There's no PENDING: a payment row is only written once we know the result. */
     public enum Status { COMPLETED, FAILED }
 
     @Id
@@ -55,6 +56,8 @@ public class Payment {
         this.createdAt = Instant.now();
     }
 
+    // Two named factory methods instead of one constructor with lots of nulls.
+    // Reading Payment.failed(..., reason) tells you exactly what you're creating.
     public static Payment completed(UUID orderId, String customerId, BigDecimal amount, String providerReference) {
         Payment payment = new Payment(orderId, customerId, amount, Status.COMPLETED);
         payment.providerReference = providerReference;

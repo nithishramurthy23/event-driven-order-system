@@ -55,6 +55,8 @@ public class MessagingConfig {
      */
     @Bean
     public DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> template) {
+        // By default the recoverer sends to "<original topic>-dlt", on the same partition
+        // number. That's why every DLT is created with the same partition count above.
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(template);
 
         ExponentialBackOff backOff = new ExponentialBackOff(500L, 2.0);

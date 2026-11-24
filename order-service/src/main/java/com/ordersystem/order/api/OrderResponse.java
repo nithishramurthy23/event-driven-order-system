@@ -22,6 +22,11 @@ public record OrderResponse(
     public record Item(String sku, int quantity, BigDecimal unitPrice) {
     }
 
+    /**
+     * Copies the entity into the response record. Done here, inside the service
+     * layer's world, so the controller never hands a JPA entity to Jackson
+     * (that's how you end up with lazy-loading errors and leaked fields).
+     */
     public static OrderResponse from(Order order) {
         return new OrderResponse(
                 order.getId(),

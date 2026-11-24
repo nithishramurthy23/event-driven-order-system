@@ -55,6 +55,8 @@ public class InventoryService {
             return;
         }
 
+        // Load every product in the order with ONE query, then index them by SKU
+        // so the checks below don't hit the database once per line.
         Map<String, InventoryItem> stock = items.findAllById(skus(command.lines())).stream()
                 .collect(Collectors.toMap(InventoryItem::getSku, Function.identity()));
 
@@ -95,6 +97,8 @@ public class InventoryService {
 
     private Optional<String> findProblem(List<OrderLine> lines, Map<String, InventoryItem> stock) {
         // Add up quantities per SKU first, in case the same SKU appears twice in one order.
+        // toMap's third argument says what to do when a key repeats: add the quantities.
+        // e.g. [PHONE x1, PHONE x2] becomes {PHONE=3}.
         Map<String, Integer> wanted = lines.stream()
                 .collect(Collectors.toMap(OrderLine::sku, OrderLine::quantity, Integer::sum));
 

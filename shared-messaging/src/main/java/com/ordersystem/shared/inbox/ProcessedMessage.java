@@ -19,6 +19,8 @@ public class ProcessedMessage {
     @Column(name = "processed_at", nullable = false)
     private Instant processedAt;
 
+    // Rows are only ever inserted through the native INSERT ... ON CONFLICT query
+    // in ProcessedMessageRepository, so there's no public constructor.
     protected ProcessedMessage() {
     }
 
