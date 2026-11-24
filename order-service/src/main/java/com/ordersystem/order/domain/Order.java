@@ -83,6 +83,8 @@ public class Order {
         order.id = UUID.randomUUID();
         order.customerId = customerId;
         order.items = new ArrayList<>(items);
+        // Add up every line. reduce() starts at ZERO and keeps adding, which is
+        // the stream version of a for-loop with a running total.
         order.totalAmount = items.stream().map(OrderItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         order.status = OrderStatus.PENDING;
         order.idempotencyKey = idempotencyKey;
@@ -153,6 +155,7 @@ public class Order {
     }
 
     public List<OrderItem> getItems() {
+        // A read-only copy, so nobody outside can add items behind the order's back.
         return List.copyOf(items);
     }
 

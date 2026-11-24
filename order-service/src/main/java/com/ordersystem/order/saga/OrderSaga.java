@@ -138,6 +138,10 @@ public class OrderSaga {
         return orders.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
+    /**
+     * "Send" really means "save to the outbox table". The order id is the Kafka key,
+     * so every message about one order lands on the same partition and stays in order.
+     */
     private void send(String topic, UUID orderId, Object message) {
         outbox.write(topic, orderId.toString(), message);
     }

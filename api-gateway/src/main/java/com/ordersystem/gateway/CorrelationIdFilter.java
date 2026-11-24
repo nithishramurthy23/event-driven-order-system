@@ -27,6 +27,8 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
             requestId = UUID.randomUUID().toString();
         }
 
+        // Requests in WebFlux are immutable, so "adding a header" means building a
+        // changed copy with mutate() and passing that copy down the chain.
         ServerHttpRequest request = exchange.getRequest().mutate().header(HEADER, requestId).build();
         exchange.getResponse().getHeaders().set(HEADER, requestId);
         return chain.filter(exchange.mutate().request(request).build());
@@ -34,6 +36,8 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
+        // Run before every other filter, so even the circuit breaker fallback
+        // response gets the request id.
         return Ordered.HIGHEST_PRECEDENCE;
     }
 }

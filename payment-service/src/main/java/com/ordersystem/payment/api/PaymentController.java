@@ -14,6 +14,10 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/payments")
+/**
+ * Read-only. Payments are only ever created by the saga through Kafka, never
+ * by a client calling this API directly. This endpoint is just for looking.
+ */
 public class PaymentController {
 
     private final PaymentRepository payments;

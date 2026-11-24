@@ -20,6 +20,11 @@ import java.util.UUID;
 @Table(name = "reservations")
 public class Reservation {
 
+    /**
+     * RESERVED  = stock is on hold for this order
+     * RELEASED  = payment failed, stock went back on the shelf
+     * COMMITTED = order confirmed, stock is sold
+     */
     public enum Status { RESERVED, RELEASED, COMMITTED }
 
     @Id

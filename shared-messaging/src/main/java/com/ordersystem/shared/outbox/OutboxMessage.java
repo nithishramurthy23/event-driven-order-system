@@ -72,7 +72,7 @@ public class OutboxMessage {
 
     public void markFailed(String error) {
         this.attempts++;
-        // keep the column from overflowing if the exception message is huge
+        // keep the column from overflowing if the exception message is huge (column is VARCHAR(1000))
         this.lastError = error == null ? null : error.substring(0, Math.min(error.length(), 1000));
     }
 

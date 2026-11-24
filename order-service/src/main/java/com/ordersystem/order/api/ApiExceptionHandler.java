@@ -24,6 +24,8 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Idempotency key reused", e.getMessage());
     }
 
+    // Covers things like "an order needs at least one item" from Order.place().
+    // Bean validation errors (@NotBlank etc.) are already turned into 400s by Spring.
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail badRequest(IllegalArgumentException e) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid request", e.getMessage());
