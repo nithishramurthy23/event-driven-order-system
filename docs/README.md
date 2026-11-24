@@ -17,6 +17,8 @@ Read them in order the first time. Later, jump to whatever you need.
 | 10 | [Build it yourself](10-build-it-yourself.md) | The order I'd build this in from scratch, step by step |
 | 11 | [Interview notes](11-interview-notes.md) | Questions you'll probably get about this project, and good answers |
 
+Prefer one document? The same material (plus diagrams and code snippets) is in [guide/Event-Driven-Order-System-Guide.pdf](guide/Event-Driven-Order-System-Guide.pdf), also as a [Word file](guide/Event-Driven-Order-System-Guide.docx).
+
 A small glossary before you start:
 
 - **Service**: a separate Spring Boot app with its own database.

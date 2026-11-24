@@ -106,7 +106,7 @@ sequenceDiagram
 
 ## The patterns, and why each one is here
 
-Each of these has its own doc in [`docs/`](docs/README.md) with the full explanation.
+Each of these has its own doc in [`docs/`](docs/README.md) with the full explanation. There's also a single 32-page guide with diagrams and code snippets: [PDF](docs/guide/Event-Driven-Order-System-Guide.pdf) · [Word](docs/guide/Event-Driven-Order-System-Guide.docx).
 
 **Saga (orchestrated)** ([docs/03](docs/03-saga-pattern.md))
 You can't have one ACID transaction across three databases. So the order is split into local steps, and each step that can be undone has a compensating action (reserve stock ↔ release stock). The order service is the orchestrator: it's the one place that decides what happens next. See [`OrderSaga.java`](order-service/src/main/java/com/ordersystem/order/saga/OrderSaga.java).
